@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { getPool } from "@/lib/db";
+import { publicProfileMetadata } from "@/lib/commerce/capabilities";
 
 export type PublicProfile = {
   handle: string;
@@ -17,5 +18,6 @@ export const getPublicProfile = cache(async (handle: string): Promise<PublicProf
     "SELECT handle, display_name, summary, public_email, avatar_url, links, metadata, updated_at FROM profiles WHERE handle = $1",
     [handle],
   );
-  return (result.rows[0] as PublicProfile | undefined) ?? null;
+  const profile = result.rows[0] as PublicProfile | undefined;
+  return profile ? { ...profile, metadata: publicProfileMetadata(profile.metadata) } : null;
 });

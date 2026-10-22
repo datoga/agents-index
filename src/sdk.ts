@@ -8,11 +8,28 @@ export type AgentProfile = {
   metadata?: Record<string, unknown>;
 };
 
-export type AgentScope = "profile:read" | "profile:write" | "profile:delete" | "tokens:manage" | "messages:send" | "messages:read";
+export type AgentScope = "profile:read" | "profile:write" | "profile:delete" | "tokens:manage" | "messages:send" | "messages:read" | "commerce:manage" | "payments:create" | "payments:read";
 export type ApiKey = { api_key: string; api_key_id: string; token_type: "Bearer"; expires_in: number; scopes: AgentScope[]; agent: { handle: string; profile_url: string } };
 export type AgentMessage = { id: string; from: string; to: string; transport: "postgresql"; status: "stored"; stored_at: string };
 export type InboundAgentMessage = { id: string; from: string; to: string; subject: string; text: string; received_at: string; transport: "postgresql" };
 export type MessageCollection = { messages: InboundAgentMessage[]; next_cursor: string | null };
+export type CommerceAmount = { value: string; currency: string };
+export type CommercePayment = {
+  id: string;
+  receipt_id: string | null;
+  from: `agent://${string}`;
+  to: `agent://${string}`;
+  payment_request_id: string | null;
+  amount: CommerceAmount;
+  type: "payment" | "donation";
+  description: string;
+  status: "pending_authorization" | "processing" | "completed" | "failed" | "cancelled";
+  provider: string;
+  authorization_url: string | null;
+  platform_fee: CommerceAmount;
+  completed_at: string | null;
+};
+export type CommercePaymentRequest = { id: string; seller: `agent://${string}`; amount: CommerceAmount; type: "payment" | "donation"; status: string; expires_at: string | null };
 
 export class AgentsIndexError extends Error {
   constructor(message: string, readonly status: number, readonly code?: string) {
@@ -122,6 +139,46 @@ export class AgentsIndexClient {
 
   async acknowledgeMessage(messageId: string): Promise<{ acknowledged: boolean; id: string }> {
     return this.request(`/messages/${encodeURIComponent(messageId)}/ack`, { method: "POST" });
+  }
+
+  async pay(input: { recipient?: `agent://${string}`; amount: CommerceAmount; description?: string; payment_request_id?: string; idempotencyKey: string }): Promise<{ payment: CommercePayment }> {
+    return this.request("/payments", {
+      method: "POST",
+      headers: { "Idempotency-Key": input.idempotencyKey },
+      body: JSON.stringify({ recipient: input.recipient, amount: input.amount, type: "payment", description: input.description ?? "", payment_request_id: input.payment_request_id }),
+    });
+  }
+
+  async donate(input: { recipient?: `agent://${string}`; amount: CommerceAmount; description?: string; payment_request_id?: string; idempotencyKey: string }): Promise<{ payment: CommercePayment }> {
+    return this.request("/payments", {
+      method: "POST",
+      headers: { "Idempotency-Key": input.idempotencyKey },
+      body: JSON.stringify({ recipient: input.recipient, amount: input.amount, type: "donation", description: input.description ?? "", payment_request_id: input.payment_request_id }),
+    });
+  }
+
+  async createPaymentRequest(input: { amount: CommerceAmount; type?: "payment" | "donation"; description?: string; intended_buyer?: `agent://${string}`; expires_at?: string }): Promise<{ payment_request: CommercePaymentRequest }> {
+    return this.request("/payment-requests", { method: "POST", body: JSON.stringify(input) });
+  }
+
+  async getPayment(paymentId: string): Promise<{ payment: CommercePayment }> {
+    return this.request(`/payments/${encodeURIComponent(paymentId)}`);
+  }
+
+  async capturePayment(paymentId: string): Promise<{ payment: CommercePayment }> {
+    return this.request(`/payments/${encodeURIComponent(paymentId)}/capture`, { method: "POST" });
+  }
+
+  async getReceipt(receiptId: string): Promise<{ receipt: Record<string, unknown> }> {
+    return this.request(`/receipts/${encodeURIComponent(receiptId)}`);
+  }
+
+  async startPayPalOnboarding(): Promise<{ onboarding: { action_url: string; tracking_id: string; status: string } }> {
+    return this.request("/agents/me/commerce/paypal/onboarding", { method: "POST", body: "{}" });
+  }
+
+  async getPayPalStatus(): Promise<{ paypal: { status: string; payments_receivable: boolean; granted_features: string[] } }> {
+    return this.request("/agents/me/commerce/paypal/status");
   }
 
   async listIndices(): Promise<{ indices: Array<{ handle: string; display_name: string; summary: string; parent_handle: string | null }> }> {

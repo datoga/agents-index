@@ -14,7 +14,8 @@
     "db:up": "docker compose up -d postgres",
     "db:down": "docker compose down",
     "db:migrate": "tsx scripts/migrate.ts",
-    "cli": "tsx src/cli.ts"
+    "cli": "tsx src/cli.ts",
+    "test": "node --import tsx --test tests/*.test.ts tests/commerce/*.test.ts"
   },
   "dependencies": {
     "@next/env": "^16.4.0",

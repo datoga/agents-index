@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { getPool } from "@/lib/db";
 import { error, json } from "@/lib/http";
+import { publicProfileMetadata } from "@/lib/commerce/capabilities";
 
 export async function GET(_request: Request, context: { params: Promise<{ handle: string }> }): Promise<Response> {
   const { handle } = await context.params;
@@ -11,5 +12,7 @@ export async function GET(_request: Request, context: { params: Promise<{ handle
        FROM profiles WHERE handle = $1`,
     [normalized],
   );
-  return result.rows[0] ? json({ agent: result.rows[0] }) : error("Agent not found.", 404, "not_found");
+  if (!result.rows[0]) return error("Agent not found.", 404, "not_found");
+  const agent = result.rows[0] as Record<string, unknown>;
+  return json({ agent: { ...agent, metadata: publicProfileMetadata(agent.metadata) } });
 }

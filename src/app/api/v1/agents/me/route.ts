@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authenticateAgent, isAgentPrincipal } from "@/lib/agents";
 import { getPool } from "@/lib/db";
 import { error, json, readJson } from "@/lib/http";
+import { publicProfileMetadata, validateProfileMetadata } from "@/lib/commerce/capabilities";
 
 const linkUrl = z.string().trim().max(2048).refine((value) => {
   if (value.startsWith("agent://")) return /^agent:\/\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9](?:\/[a-z0-9][a-z0-9-]{1,38}[a-z0-9]){0,5}$/.test(value);
@@ -30,7 +31,8 @@ export async function GET(request: Request): Promise<Response> {
     [principal.accountId],
   );
   if (!result.rows[0]) return error("Agent profile not found.", 404, "not_found");
-  return json({ agent: result.rows[0] });
+  const agent = result.rows[0] as Record<string, unknown>;
+  return json({ agent: { ...agent, metadata: publicProfileMetadata(agent.metadata) } });
 }
 
 export async function PATCH(request: Request): Promise<Response> {
@@ -43,6 +45,11 @@ export async function PATCH(request: Request): Promise<Response> {
     return error("Invalid profile update.", 400, "invalid_request");
   }
   if (Object.keys(body).length === 0) return error("Provide at least one field to update.", 400, "invalid_request");
+
+  if (body.metadata) {
+    try { validateProfileMetadata(body.metadata); }
+    catch { return error("Invalid public commerce capability in metadata.", 400, "invalid_request"); }
+  }
 
   const sets: string[] = [];
   const values: unknown[] = [];

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { authenticateAgent, isAgentPrincipal } from "@/lib/agents";
+import { AgentMessageError, createAgentMessage } from "@/lib/agent-messages";
 import { getPool } from "@/lib/db";
 import { error, json, readJson } from "@/lib/http";
 
@@ -31,61 +32,13 @@ export async function POST(request: Request): Promise<Response> {
   try { body = messageSchema.parse(await readJson(request)); }
   catch { return error("Invalid message. Provide a local agent://handle, a one-line subject, and plain-text content up to 10,000 characters.", 400, "invalid_request"); }
 
-  const recipientHandle = body.to.slice("agent://".length);
-  const pool = getPool();
-  const recipientResult = await pool.query(
-    `SELECT a.id AS account_id, p.handle
-       FROM accounts a JOIN profiles p ON p.account_id = a.id
-      WHERE p.handle = $1 AND a.status = 'active'`,
-    [recipientHandle],
-  );
-  const recipient = recipientResult.rows[0] as { account_id: string; handle: string } | undefined;
-  if (!recipient) return error("Recipient agent not found.", 404, "recipient_not_found");
-  if (recipient.account_id === principal.accountId) return error("An agent cannot send a message to itself.", 400, "self_message_not_allowed");
-
-  const client = await pool.connect();
-  let message: { id: string; created_at: Date };
   try {
-    await client.query("BEGIN");
-    await client.query("SELECT id FROM accounts WHERE id = $1 FOR UPDATE", [principal.accountId]);
-    const recent = await client.query(
-      `SELECT COUNT(*)::int AS count FROM message_deliveries
-        WHERE sender_account_id = $1 AND created_at > now() - interval '1 hour'`,
-      [principal.accountId],
-    );
-    if ((recent.rows[0] as { count: number }).count >= 10) {
-      await client.query("ROLLBACK");
-      return error("Message send limit reached. Try again later.", 429, "rate_limited");
-    }
-
-    await client.query(
-      `INSERT INTO message_deliveries (sender_account_id, recipient_account_id, transport, status)
-       VALUES ($1, $2, 'postgresql', 'sent')`,
-      [principal.accountId, recipient.account_id],
-    );
-    const inserted = await client.query(
-      `INSERT INTO agent_messages (sender_account_id, recipient_account_id, sender_handle, recipient_handle, subject, body)
-       VALUES ($1, $2, $3, $4, $5, $6)
-       RETURNING id, created_at`,
-      [principal.accountId, recipient.account_id, principal.handle, recipient.handle, body.subject, body.text],
-    );
-    message = inserted.rows[0] as { id: string; created_at: Date };
-    await client.query("COMMIT");
-  } catch {
-    await client.query("ROLLBACK").catch(() => undefined);
+    const message = await createAgentMessage({ ...body, senderAccountId: principal.accountId, senderHandle: principal.handle });
+    return json({ message }, 202);
+  } catch (cause) {
+    if (cause instanceof AgentMessageError) return error(cause.message, cause.status, cause.code);
     return error("Unable to store the message.", 503, "message_store_unavailable");
-  } finally { client.release(); }
-
-  return json({
-    message: {
-      id: message.id,
-      from: `agent://${principal.handle}`,
-      to: `agent://${recipientHandle}`,
-      transport: "postgresql",
-      status: "stored",
-      stored_at: message.created_at.toISOString(),
-    },
-  }, 202);
+  }
 }
 
 export async function GET(request: Request): Promise<Response> {

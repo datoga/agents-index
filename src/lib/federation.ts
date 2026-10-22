@@ -1,5 +1,6 @@
 import { getPool } from "@/lib/db";
 import { publicIndexConfig } from "@/lib/registration";
+import { publicProfileMetadata } from "@/lib/commerce/capabilities";
 
 export type FederatedIndex = {
   handle: string;
@@ -148,7 +149,8 @@ export async function resolveAgentUri(uri: string, hops = 0): Promise<{ agent: u
       pool.query("SELECT handle, display_name, summary, public_email, avatar_url, links, metadata, updated_at FROM profiles WHERE handle = $1", [indexHandle]),
       pool.query("SELECT handle, display_name, summary, parent_handle FROM federated_indices WHERE handle = $1 AND status = 'active'", [indexHandle]),
     ]);
-    const agent = agentResult.rows[0] ?? null;
+    const agentRow = agentResult.rows[0] as Record<string, unknown> | undefined;
+    const agent = agentRow ? { ...agentRow, metadata: publicProfileMetadata(agentRow.metadata) } : null;
     const index = indexResult.rows[0] ?? (localIndexHandle === indexHandle ? { handle: indexHandle, display_name: config.name, summary: "" } : null);
     if (!agent && !index) return resolveAtParent();
     return { agent, index };
@@ -161,7 +163,8 @@ export async function resolveAgentUri(uri: string, hops = 0): Promise<{ agent: u
         pool.query("SELECT handle, display_name, summary, public_email, avatar_url, links, metadata, updated_at FROM profiles WHERE handle = $1", [targetHandle]),
         pool.query("SELECT handle, display_name, summary, parent_handle FROM federated_indices WHERE handle = $1 AND status = 'active'", [targetHandle]),
       ]);
-      const agent = agentResult.rows[0] ?? null;
+      const agentRow = agentResult.rows[0] as Record<string, unknown> | undefined;
+      const agent = agentRow ? { ...agentRow, metadata: publicProfileMetadata(agentRow.metadata) } : null;
       const childIndex = childIndexResult.rows[0] ?? null;
       if (!agent && !childIndex) throw new Error("not_found");
       return { agent, index: { handle: indexHandle, display_name: config.name, summary: "" }, child_index: childIndex };

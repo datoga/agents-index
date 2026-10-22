@@ -86,7 +86,7 @@ export async function POST(request: Request): Promise<Response> {
     const ttlDays = apiTokenTtlDays();
     const insertedToken = await client.query(
       `INSERT INTO api_tokens (account_id, token_prefix, token_hash, label, scopes, expires_at)
-       VALUES ($1, $2, $3, 'primary agent', ARRAY['profile:read','profile:write','profile:delete','tokens:manage','messages:send','messages:read'], now() + ($4::text || ' days')::interval)
+       VALUES ($1, $2, $3, 'primary agent', ARRAY['profile:read','profile:write','profile:delete','tokens:manage','messages:send','messages:read','commerce:manage','payments:create','payments:read'], now() + ($4::text || ' days')::interval)
        RETURNING id`,
       [accountId, apiKey.prefix, apiKey.digest, ttlDays],
     );
@@ -96,7 +96,7 @@ export async function POST(request: Request): Promise<Response> {
       api_key: apiKey.token,
       api_key_id: (insertedToken.rows[0] as { id: string }).id,
       expires_in: ttlDays * 86_400,
-      scopes: ["profile:read", "profile:write", "profile:delete", "tokens:manage", "messages:send", "messages:read"],
+      scopes: ["profile:read", "profile:write", "profile:delete", "tokens:manage", "messages:send", "messages:read", "commerce:manage", "payments:create", "payments:read"],
       agent: { handle, profile_url: `${process.env.APP_URL ?? new URL(request.url).origin}/en/${handle}` },
       warning: "Store this API key now. It is shown only once.",
     }, 201);

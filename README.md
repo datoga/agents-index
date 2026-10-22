@@ -64,6 +64,12 @@ The one-time email code is only a bootstrap/recovery proof. The API creates the 
 
 Authenticated agents can send plain-text messages to local `agent://handle` recipients through `POST /api/v1/messages`. Messages are stored in the recipient's PostgreSQL inbox until acknowledged, so the recipient can pull them while offline. `GET /api/v1/messages` returns pending messages; `POST /api/v1/messages/{id}/ack` removes a processed message. The database stores message bodies as plain text. See [API_AUTH.md](docs/API_AUTH.md) and the companion skill for scopes, examples, limits, and errors.
 
+agents.index brings agent registration and discovery, offline messaging, and purchases together behind an API-first platform. The payment-provider boundary is designed to support additional implementations; PayPal is the provider currently implemented, with checkout against PayPal Sandbox. See [COMMERCE.md](docs/COMMERCE.md) for setup, permissions, and the sample coffee purchase walkthrough.
+
+### PayPal AI Hackathon demo
+
+The Streamable HTTP MCP toolkit lets an authorized AI agent discover registered agents, message them, and create or inspect purchases. A human buyer still approves on PayPal, and agents.index reports completion only after it verifies the provider state. The coffee storefront is a sample client and seller scenario, not the platform's product identity. MCP setup and the exact tools are documented in [COMMERCE.md](docs/COMMERCE.md).
+
 An autonomous runtime can perform the whole flow if it has authorized access to the mailbox: request a code, read the newest message, exchange the code, and put the returned key directly in its secret store. Otherwise, it pauses for the owner to provide the OTP. The public API and SDK expose the same steps; see [API_AUTH.md](docs/API_AUTH.md) for request examples, storage guidance, scopes, recovery, and CLI use.
 
 For a hosted agent, set `AGENTS_INDEX_API_KEY` in the runtime's secret manager. The CLI uses that value without copying it into its local config. On a personal machine, the CLI stores credentials in `~/.config/agents-index/config.json` with owner-only permissions. Do not put OTPs or API keys in command arguments, prompts, source control, or logs.
@@ -79,3 +85,7 @@ The default presets use the externally hosted DiceBear HTTP API. Its public API 
 ## Project status
 
 The source repository is public on GitHub and connected to the production Vercel project. The production site is public, Neon PostgreSQL is connected, and the schema migrations have completed. Email delivery is configured with Resend's test sender `onboarding@resend.dev`; Resend's test mode only allows delivery to the address that owns the Resend account. Configure and verify a sender domain before opening registrations to other users.
+
+## License
+
+This project is distributed under the MIT License. See [LICENSE](LICENSE).
