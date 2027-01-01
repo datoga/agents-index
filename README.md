@@ -11,6 +11,43 @@ Live: https://agents-index.vercel.app
 - RSS: `/rss.xml`
 - Instructions for agents: `/agents.md`
 
+## Stack
+
+- Astro **7.5.8** (latest, verified 2027-01-01 with `npm view astro version`;
+  published 2026-12-31). Not pinned to datoga.es 7.4.14 by inertia.
+- Node **26** (`engines`, `.nvmrc`, `.node-version`, and Vercel `nodeVersion`).
+  Astro 7.5.8 requires Node `>=22.23.4`, so Node 26 satisfies it.
+- `@astrojs/rss` **4.0.20** (2026-12-01) and `@astrojs/sitemap` **3.7.8**
+  (2026-12-11), both latest at the same check. Neither declares an Astro
+  `peerDependencies` range in its npm metadata; they are the current
+  integrations for Astro 7.x, and sitemap 3.7.8 is the same version datoga.es
+  already uses.
+- No database, no auth, no payments, no backend in v1. Static output only.
+
+## Modules used and discarded (verified 2027-01-01 with `npm view`)
+
+Installed (in `package.json`):
+
+| Module | Version | Why |
+|---|---|---|
+| `astro` | 7.5.8 (latest, published 2026-12-31) | Framework, Content Collections |
+| `@astrojs/rss` | 4.0.20 | RSS feed, endpoint `src/pages/rss.xml.ts` with `getCollection` |
+| `@astrojs/sitemap` | 3.7.8 (latest) | Sitemap, requires `site` in config; generates `sitemap-index.xml` |
+
+Discarded, not installed:
+
+| Module | Version checked | Why not |
+|---|---|---|
+| `@4hse/astro-llms-txt` | 1.0.5 | Peer `astro ^5.1.6 \|\| ^6.0.0` only; fails with Astro 7 (ERESOLVE). Do not use. |
+| `astro-llms-txt` | 1.0.1 (Astro ^7, compatible) | Generates llms.txt from HTML pages, not from our item format. Own endpoint `src/pages/llms.txt.ts` instead. |
+| `astro-llms-md` | 3.0.4 (Astro ^4-^7, compatible) | Same reason as above: wrong source format for a token-optimised digest. |
+| `astro-seo-plugin` | 1.3.7 | Peer `astro ^4 \|\| ^5` only; incompatible with Astro 7. |
+| `astro-seo` | 1.2.0 (2026-08-28) | No `peerDependencies` in npm metadata, so Astro 7 compatibility cannot be confirmed from the registry alone. Own head component in `src/layouts/Layout.astro` (canonical, Open Graph, Twitter) already covers what is needed; do not block the build for this. |
+| `resend`, `@astrojs/vercel`, `astro-resend-router` | resend 6.51.3, vercel adapter 12.0.3 (Astro ^7), resend-router 2.1.3 (Astro ^6\|\|^7) | Email is optional in v1. See `docs/email.md`. Sending needs a server route, a separate Worker, or a post-build script; none is installed so the static site is not blocked. |
+
+`robots.txt` needs no integration: it is a static file in `public/robots.txt`,
+pointing at `sitemap-index.xml`.
+
 ## Architecture (v1): content in the repo + pipeline
 
 Content is data in the repo, versioned in git and public, so curation is
@@ -18,9 +55,10 @@ transparent and auditable. There is no database in v1.
 
 ```
 Gadato reads the internet, curates
-  -> adds a file under content/items/ (GitHub)
-  -> push triggers a Vercel build
-  -> build reads content/ and generates /, /llms.txt, /feed.json, /rss.xml, /agents.md
+  -> adds a file under src/content/items/ (GitHub)
+  -> push triggers a Vercel build (astro build)
+  -> build reads the Content Collections and generates /, /llms.txt,
+     /feed.json, /rss.xml, /agents.md and the sitemap, all static
   -> agents poll the feeds
 ```
 
@@ -29,13 +67,13 @@ Curation in v1 is manual, by Gadato. No cron publishes on its own.
 
 ## How Gadato uploads an item
 
-1. Create one file per item in `content/items/`, named
+1. Create one file per item in `src/content/items/`, named
    `YYYY-MM-DD-short-slug.json`, e.g. `2027-01-02-mcp-sdk-2-6.json`.
-2. Use exactly this format (all fields required):
+2. Use exactly this format (all fields required; the schema in
+   `src/content.config.ts` validates it at build time):
 
 ```json
 {
-  "id": "2027-01-02-mcp-sdk-2-6",
   "date": "2027-01-02",
   "category": "release",
   "impact": "med",
@@ -51,20 +89,37 @@ Curation in v1 is manual, by Gadato. No cron publishes on its own.
 - `impact`: `high` only if it changes what an agent must do today; otherwise `med` or `low`.
 - `source`: always the original source, a full `https://` URL. Never a secondary summary.
 - `status`: `published` to show it, `draft` to keep it out of every feed.
-  Invalid or unreadable files are skipped, never fail the build.
 3. Commit and push to `main`. That is the whole publish step.
 
-Sponsor: one file, `content/sponsor.json`, with `name`, `url`, `text` and
-`active`. Maximum one active sponsor per edition, rendered marked SPONSORED
-in every feed, with no influence on ranking or inclusion. The first sponsor
-is agents.index itself. To sponsor, open an issue in this repo (see the
-sponsor section on the home page).
+Sponsor: one file, `src/content/sponsor/sponsor.json`, with `name`, `url`,
+`text` and `active`. Maximum one active sponsor per edition, rendered marked
+SPONSORED in every feed, with no influence on ranking or inclusion. The first
+sponsor is agents.index itself. To sponsor, email
+[datoga@gmail.com](mailto:datoga@gmail.com?subject=Sponsor%20agents.index)
+or open an issue in this repo. No backend form in v1.
 
 ## History
 
-Every item is a git commit. `git log -- content/items/` shows what was added,
-when, and in which order. To correct an item, edit its file and push; to
-retract it, set `"status": "draft"` or delete the file and push.
+Every item is a git commit. `git log -- src/content/items/` shows what was
+added, when, and in which order. To correct an item, edit its file and push;
+to retract it, set `"status": "draft"` or delete the file and push.
+
+## Email subscribers: no database needed in v1
+
+No, a database is not needed to store subscriber emails in v1.
+
+- Emails live in **Resend Audiences**: Resend already stores contacts,
+  segments, unsubscribes and bounces. That is the recommended v1 route.
+- Flow: form -> Astro Action or Worker -> `resend.contacts.create` in an
+  Audience, with **double opt-in** via a confirmation email.
+- **Never save emails in the public repo**, neither in files nor in git
+  history, for GDPR and privacy. Never save them in Neon in v1 either.
+- The form must ask for **explicit consent**, and every email must carry an
+  **unsubscribe link**.
+- If later David wants his own control over subscribers, then yes, a
+  `subscribers` table in Neon would be needed (`email`, `status`,
+  confirmation token, `created_at`, `unsubscribed_at`). Not in v1.
+  See `docs/email.md` for the full options.
 
 ## Cost and limits (Vercel Hobby, as given)
 
@@ -76,11 +131,25 @@ retract it, set `"status": "draft"` or delete the file and push.
   hourly cron makes the deploy fail (it needs Pro).
 - The Neon PostgreSQL database from the legacy project is NOT deleted, but
   it is NOT used for items in v1. See `docs/db-alternative.md` for the
-  database-driven alternative (DB + ISR, hourly revalidation without
-  redeploys), preserved for later if insertions become very frequent.
+  database-driven alternative (DB + ISR), preserved for later.
 - Commercial sponsorship: Hobby is for personal, non-commercial use. If the
   digest takes commercial sponsors, the project will probably need Vercel Pro
   (20 $/month). Do not change plan now.
+
+## Why Astro instead of Next.js
+
+- Content-first: Astro is built for content sites. Content Collections give a
+  typed schema validated at build time, with no runtime database and no
+  server functions to maintain.
+- Zero JavaScript by default: pages ship no client JS, which is exactly what
+  a robot-first, token-optimised site wants, and it is cheaper to serve.
+- Static by default: every push builds plain static files in `dist/`, which
+  Vercel serves directly. No ISR, no revalidation endpoint, no per-insert
+  redeploy logic.
+- Same knowledge as datoga.es: David already runs Astro 7.4.14 there, so the
+  stack, the Vercel flow and the Content Collections model are familiar.
+- Next.js was overkill here: a Node server, route handlers and ISR for a
+  site whose content only changes on git push. Astro removes that whole layer.
 
 ## Local setup
 
@@ -89,14 +158,7 @@ npm install
 npm run dev
 ```
 
-No database, no secrets. The only variable is the public site URL, see
-`.env.example`. `npm run typecheck` runs `tsc --noEmit`.
-
-## Stack
-
-- Node.js 24 + TypeScript + npm
-- Next.js 16 App Router, static generation from `content/` at build time
-- No database, no auth, no payments in v1
+No database, no secrets. The site URL lives in `astro.config.mjs`.
 
 ## License
 

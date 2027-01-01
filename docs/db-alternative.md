@@ -1,8 +1,10 @@
 # Database alternative (not used in v1)
 
-v1 uses static content in `content/` (see README.md). This document preserves
-the database-driven alternative that was designed first, so it can be adopted
-later without redesigning from scratch. Nothing in this file is wired up in v1.
+v1 uses Astro Content Collections in `src/content/` (see README.md). This
+document preserves the database-driven alternative that was designed first,
+so it can be adopted later without redesigning from scratch. Nothing in this
+file is wired up in v1. The full DB+ISR working files are also preserved in
+the agent's workspace snapshot, not in this repo.
 
 ## Design (DB + ISR, deferred)
 
@@ -11,25 +13,23 @@ later without redesigning from scratch. Nothing in this file is wired up in v1.
   not used for items in v1. Old tables from the legacy agents.index
   (accounts, profiles, otp_challenges, api_tokens, etc.) remain in Neon,
   dormant.
-- New tables (migration `007_digest.sql`, preserved in the agent's workspace
-  snapshot, not in this repo in v1):
+- New tables (migration `007_digest.sql`):
   - `digest_items (id UUID, date DATE, category TEXT, impact TEXT, title TEXT, what TEXT, action TEXT, source TEXT, status TEXT draft|published, created_at, updated_at)`
   - `digest_sponsors (id UUID, name TEXT, url TEXT, text TEXT, active BOOLEAN, created_at)`
   - Checks: category in capability/behavior/block/security/standard/release;
     impact in high/med/low; status in draft/published.
   - Seed: sponsor `agents.index` and the same 3 first-edition items as in
-    `content/items/`.
+    `src/content/items/`.
 - Ingestion (manual, by Gadato): a script `scripts/digest-insert.ts` inserts
   one item with `DATABASE_URL` from `.env.local` (never committed), then
   calls `POST /api/revalidate` with a `REVALIDATE_SECRET` bearer token.
 - Publication: Next.js reads the database with `pg` (`DATABASE_URL ??
-  POSTGRES_URL`, `src/lib/db.ts` using `@vercel/functions attachDatabasePool`)
-  and renders `/`, `/llms.txt`, `/feed.json`, `/rss.xml`, `/agents.md` with
-  `revalidate = 3600` (ISR, 1 hour). No redeploy per insert.
-- Why it was deferred: the static route is public and auditable in git, needs
-  no database secrets in the web, and a deploy per upload is cheap enough
-  (see README.md limits). The DB route is better if insertions become very
-  frequent (many per hour) or if items need a private/draft workflow.
+  POSTGRES_URL`) and renders `/`, `/llms.txt`, `/feed.json`, `/rss.xml`,
+  `/agents.md` with `revalidate = 3600` (ISR, 1 hour). No redeploy per insert.
+- Why it was deferred: the static Astro route is public and auditable in git,
+  needs no database secrets in the web, and a deploy per upload is cheap
+  enough (see README.md limits). The DB route is better if insertions become
+  very frequent (many per hour) or if items need a private/draft workflow.
 
 ## Numbers that drove the choice
 
