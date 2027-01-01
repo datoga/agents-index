@@ -1,7 +1,41 @@
-# Email (optional in v1, not wired up)
+# Email (Resend, confirmed)
 
-The static site does not send email. This document records the options that
-were verified for later, so the static build is never blocked by email.
+Provider, confirmed: **Resend**, SDK `resend` 6.x (latest checked: 6.51.3).
+
+The static site does not send email automatically in v1. This document
+records the v1 model and the options for later, so the static build is never
+blocked by email.
+
+## v1 model: daily only, free
+
+- **Daily email digest at 07:00 CET, free, only.** No hourly tier, no
+  per-news alerts in v1.
+- Subscribers live in Resend Audiences, in the **`free-daily` segment only**.
+  Do not create a `paid-hourly` segment in v1.
+- Double opt-in via a confirmation email. Explicit consent on the form.
+  Every email carries an unsubscribe link.
+- Sending: daily digest with Resend Broadcasts or `emails.send`, from a
+  template generated from the collection. See
+  `scripts/send-daily-digest.mjs` (dry-run by default, not wired to any
+  automation in v1).
+- To send from your own domain, verify the domain in Resend and configure
+  SPF/DKIM. The test sender `onboarding@resend.dev` is for tests only.
+
+## Future: paid tier (not implemented)
+
+- **Paid / Pro:** hourly sending, plus immediate alerts per news item for
+  `block` and `security` high.
+- In Resend, that is a second segment, `paid-hourly`. Changing tier is just
+  moving the contact between segments. No Stripe, no paywall in v1; payment
+  is a later phase.
+
+## Future roadmap: configurable delivery time
+
+- If there is high demand, sending will be refined: each subscriber can
+  configure the time they want to receive the daily digest. Default 07:00 CET.
+- In Resend, that would mean storing the time preference per contact or
+  using one segment per hour, and a scheduled send per hour, not a single
+  daily send. Do not implement in v1.
 
 ## Verified modules (npm view, 2027-01-01)
 

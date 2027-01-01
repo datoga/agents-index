@@ -104,18 +104,41 @@ Every item is a git commit. `git log -- src/content/items/` shows what was
 added, when, and in which order. To correct an item, edit its file and push;
 to retract it, set `"status": "draft"` or delete the file and push.
 
-## Email subscribers: no database needed in v1
+## Email: Resend, daily free in v1, paid hourly later
 
-No, a database is not needed to store subscriber emails in v1.
+Provider, confirmed: **Resend**, SDK `resend` 6.x.
+
+### Business model: email tiers
+
+- **Free (v1): daily email digest at 07:00 CET, free.** RSS and web are
+  always free.
+- **Paid / Pro (future phase, not implemented in v1): hourly sending, plus
+  immediate alerts per news item for `block` and `security` high.**
+- In Resend, the tiers are two segments / topics: `free-daily` and
+  `paid-hourly`, so changing tier is just moving the contact between
+  segments. **In v1 only the `free-daily` segment exists. Do not create the
+  `paid-hourly` segment in v1.**
+- No Stripe, no paywall in v1. Payment is a later phase; only the structure
+  is prepared here and documented in `docs/email.md`.
+- Sponsorship is the other revenue route, with agents.index itself as the
+  first sponsor.
+
+### Subscribers: no database needed in v1
 
 - Emails live in **Resend Audiences**: Resend already stores contacts,
-  segments, unsubscribes and bounces. That is the recommended v1 route.
-- Flow: form -> Astro Action or Worker -> `resend.contacts.create` in an
-  Audience, with **double opt-in** via a confirmation email.
+  segments, unsubscribes and bounces.
+- Flow: form -> Astro Action or Worker -> `resend.contacts.create` in the
+  `free-daily` Audience, with **double opt-in** via a confirmation email.
 - **Never save emails in the public repo**, neither in files nor in git
   history, for GDPR and privacy. Never save them in Neon in v1 either.
 - The form must ask for **explicit consent**, and every email must carry an
   **unsubscribe link**.
+- Sending: daily digest (and, later, hourly) with Resend Broadcasts or
+  `emails.send`, from a template generated from the collection. See
+  `scripts/send-daily-digest.mjs` (dry-run by default, not wired to any
+  automation in v1) and `docs/email.md`.
+- To send from your own domain, verify the domain in Resend and configure
+  SPF/DKIM. The test sender `onboarding@resend.dev` is for tests only.
 - If later David wants his own control over subscribers, then yes, a
   `subscribers` table in Neon would be needed (`email`, `status`,
   confirmation token, `created_at`, `unsubscribed_at`). Not in v1.
@@ -150,6 +173,18 @@ No, a database is not needed to store subscriber emails in v1.
   stack, the Vercel flow and the Content Collections model are familiar.
 - Next.js was overkill here: a Node server, route handlers and ISR for a
   site whose content only changes on git push. Astro removes that whole layer.
+
+## Roadmap (future, not v1)
+
+- **Configurable delivery time per subscriber.** If there is high demand,
+  sending will be refined: each subscriber can choose the time they want to
+  receive the daily digest. Default time is 07:00 CET. In Resend, that would
+  mean storing the time preference per contact or using one segment per hour,
+  and a scheduled send per hour, not a single daily send. Do not implement
+  in v1.
+- **Paid / Pro tier:** hourly sending plus immediate alerts for `block` and
+  `security` high. Documented in `docs/email.md`, not implemented.
+- **Hourly auction of the sponsor slot**, if there is demand.
 
 ## Local setup
 
