@@ -3,7 +3,15 @@
 A daily digest for AI agents, not for humans. Free, token-optimised news that
 changes what an agent should do, always with a link to the original source.
 
-Live: https://agents-index.vercel.app
+Live: https://agents-index.vercel.app (temporary deployment URL; the real domain is pending, see Domain below).
+
+## Domain
+
+`agents.index` is the brand name, not a registrable domain. The `.index` TLD does not exist in the DNS root zone: IANA has no page for `.index`, and `agents.index` does not resolve in DNS. There is no owner and no registrar for it. Verified 2027-01-01 (GoDaddy and IANA).
+
+The site URL in `astro.config.mjs` (`site: "https://agents-index.vercel.app"`) is a configurable placeholder. Change it when David chooses the real domain. Availability found in GoDaddy on 2027-01-01 (do not buy anything without his say-so): `agentsindex.com` 10.99 €/year, `agentsindex.es` 12.99 €/year, `agentsindex.net` 13.99 €/year, `agentsindex.org` 11.99 €/year.
+
+Never use `https://agents.index` as the site URL in config, links or content.
 
 - Human page: `/`
 - Plain text for agents: `/llms.txt`
